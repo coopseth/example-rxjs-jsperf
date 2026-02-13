@@ -109,26 +109,27 @@ console.log(
 
 // Create the observable with shareReplay(1) - this shares and caches the value
 const memoryCache = new Map<number, Observable<number>>();
-
+destroySubject = new Subject<void>();
 function getCounterFromMemory(id: number): Observable<number> {
   if (!memoryCache.has(id)) {
     const obs$ = interval(200).pipe(
+      takeUntil(destroySubject),
       startWith(-1),
       tap((c) => console.log("counting for :", id, c)),
       shareReplay(1),
     );
-    //memoryCache.set(id, obs$);
+    memoryCache.set(id, obs$);
     return obs$;
   }
   return memoryCache.get(id)!;
 }
 
-const sub = getCounterFromMemory(1).subscribe((value) => {
+const sub1 = getCounterFromMemory(1).subscribe((value) => {
   console.log("Subscription 1 received:", value);
 });
 
 await new Promise((resolve) => setTimeout(resolve, 500));
-sub.unsubscribe();
+sub1.unsubscribe();
 
 const sub2 = getCounterFromMemory(2).subscribe((value) => {
   console.log("Subscription 2 received:", value);
@@ -137,11 +138,15 @@ const sub2 = getCounterFromMemory(2).subscribe((value) => {
 await new Promise((resolve) => setTimeout(resolve, 500));
 sub2.unsubscribe();
 
-const sub3 = getCounterFromMemory(1).subscribe((value) => {
-  console.log("Subscription 3 received:", value);
+const sub1b = getCounterFromMemory(1).subscribe((value) => {
+  console.log("Subscription 1b received:", value);
 });
 
 await new Promise((resolve) => setTimeout(resolve, 500));
-sub3.unsubscribe();
+sub1b.unsubscribe();
 
 await waitForInput(1500);
+
+console.log("Emitting destroy to trigger takeUntil");
+destroySubject.next();
+destroySubject.complete();
